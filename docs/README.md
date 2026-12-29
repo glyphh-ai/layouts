@@ -5,7 +5,7 @@ Ask Skydive to create a named layout or switch to a saved one. The standalone El
 
 **Current target — macOS.** Skydive currently runs on macOS. Keep layouts simple and local to the same machine. The Electron controller uses local SQLite and local interfaces. No HTTP API or remote application server is in scope. Preserve the Windows data format and existing cross-platform model tests for a possible later port. Windows runtime features are deferred.
 
-The diagrams describe responsibilities and outcomes. Only the [data model and persistence](data-model.md) are implemented so far.
+The diagrams describe responsibilities and outcomes. The [data model and persistence](data-model.md) and the standalone background wrapper are implemented locally. See the [rollout record](build-rollout-plan.md) for verification and scope.
 
 A **workspace** is a named rectangle that layouts defines on the desktop. A **layout panel** is a draggable region inside it. Initially, each occupied region holds an external app window. Built-in Electron panels and custom extensions remain later scope.
 
@@ -114,7 +114,7 @@ Keep panel identity and geometry typed. Each placement owns a versioned JSON con
 
 ### R15 · Workspace form validation
 
-Validate both new and edited workspaces against the same rules used for persistence. Identify the affected field or panel and explain how to correct it. Keep the user's draft intact when validation fails.
+Validate both new and edited workspaces against the same rules used for persistence. Identify the affected field or panel and explain how to correct it. Show clear red validation messages directly underneath the affected text boxes, with consistent wording and formatting across forms. Keep the user's draft intact when validation fails.
 
 **Acceptance** — Try a blank or duplicate name, invalid dimensions, overlapping or out-of-bounds panels, insufficient spacing, a missing application, and an invalid browser URL or tab choice. Verify the form identifies each problem without relying on color alone, blocks saving and leaves the last saved layout unchanged. Correct the errors and save without re-entering valid settings. A blank optional terminal command must be accepted as no command.
 

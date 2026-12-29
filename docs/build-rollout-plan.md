@@ -6,7 +6,17 @@
 
 **First release outcome.** On a Mac running Skydive, create Email, Communications and Development by form or by instruction. Open any saved layout with the editor closed. Arrange real application windows inside the saved bounds, preserve the user's work and explain any placement that could not be completed.
 
-**Current position.** Step group 1 is verified. The next work is the standalone Electron wrapper. Groups 2–8 are the proposed original build. Group 9 is deferred. The basic editor comes first, with richer settings introduced as the associated behavior becomes testable.
+## Rollout status
+
+| Group | Status | Evidence or next step |
+|---|---|---|
+| 1 · Local data model and persistence | **Verified** | [Baseline CI](https://github.com/glyphh-ai/layouts/actions/runs/52572286788) passed on macOS and Windows. Each platform passed 56/56 tests in both Node and Electron, with 100% model coverage. |
+| 2 · Standalone Electron wrapper | **Locally accepted on macOS** | Node and Electron each passed 66/66 tests. Production JavaScript coverage reached 100% for lines, branches and functions. The packaged app passed the lifecycle smoke test. |
+| 3 · Basic workspace form | **Next · not started** | After wrapper review, begin with step 3.1. List saved workspaces and open a new or existing draft. Cancel must leave storage unchanged. |
+
+**Review checkpoint.** See [branch CI](https://github.com/glyphh-ai/layouts/actions/workflows/model.yml?query=branch%3Afeature%2Fstandalone-electron) for the wrapper test results. Both jobs run the automated suites. Only macOS packages and launches the wrapper. The Windows job checks compatibility without testing a native Windows app. The [configuration mockup](mockups/layout-configuration-mockup.png) is a design reference committed separately in `29aef5c`.
+
+Groups 3–8 cover the remaining first-release work. Group 9 is deferred.
 
 ## How to use this plan
 
@@ -39,23 +49,23 @@ Each checkbox includes a dependency in parentheses and a result to demonstrate. 
 
 The percentages are module totals from the same [suite](../test/model.test.js). Electron repeated the behavior tests. Neither job tested a graphical app, native window manager or real Skydive session.
 
-## 2 · Standalone Electron wrapper (R1, R13, R17)
+## 2 · Standalone Electron wrapper (R1, R13, R17) — locally accepted on macOS
 
-- [ ] **2.1** (1.5) Extend the coverage gate beyond the model before adding application logic. Prove that a deliberately untested module or branch fails CI, then remove the test probe. Retain both model jobs.
-- [ ] **2.2** (2.1) Start one background Electron instance without Glyphh Desktop. Cold start must leave the editor closed. A second launch must not create a second controller.
-- [ ] **2.3** (2.2) Open a dedicated database in local app storage. Verify first launch, restart, migration failure and an inaccessible location without replacing user data.
-- [ ] **2.4** (2.2) Use the Glyphh Desktop icon and a distinct layouts name. Compare Finder and visible app icons on an installed Mac build.
-- [ ] **2.5** (2.3) Provide a minimal way to open configuration on demand and explicitly quit. Closing the configuration window must keep the process alive. Quit must release the database and other resources.
-- [ ] **2.6** (2.5) Expose only the local operations the editor needs. Test allowed callers, rejected messages, errors and closure during a request. Keep the renderer isolated from arbitrary shell and database access.
-- [ ] **Gate 2** (2.1–2.6) Run a packaged macOS smoke test with Desktop closed. Launch, reopen configuration twice, close it, verify background availability, quit and restart. Record automated coverage and the observed icon and lifecycle.
+- [x] **2.1** (1.5) Extend the coverage gate beyond the model before adding application logic. Prove that a deliberately untested module or branch fails CI, then remove the test probe. Retain both model jobs.
+- [x] **2.2** (2.1) Start one background Electron instance without Glyphh Desktop. Cold start must leave the editor closed. A second launch must not create a second controller.
+- [x] **2.3** (2.2) Open a dedicated database in local app storage. Verify first launch, restart, migration failure and an inaccessible location without replacing user data.
+- [x] **2.4** (2.2) Use the Glyphh Desktop icon and a distinct layouts name. Compare Finder and visible app icons on an installed Mac build.
+- [x] **2.5** (2.3) Provide a minimal way to open configuration on demand and explicitly quit. Closing the configuration window must keep the process alive. Quit must release the database and other resources.
+- [x] **2.6** (2.5) Expose only the local operations the editor needs. Test allowed callers, rejected messages, errors and closure during a request. Keep the renderer isolated from arbitrary shell and database access.
+- [x] **Gate 2** (2.1–2.6) Run a packaged macOS smoke test with Desktop closed. Launch, reopen configuration twice, close it, verify background availability, quit and restart. Record automated coverage and the observed icon and lifecycle.
 
-## 3 · Basic workspace form (R3, R14–R17)
+## 3 · Basic workspace form (R3, R14–R17) — next, not started
 
 - [ ] **3.1** (Gate 2) List saved names and open a new or existing draft. Cancel must leave storage unchanged.
 - [ ] **3.2** (3.1) Collect the name, display and full or custom rectangle. Agree how usable screen bounds are determined. Verify negative screen origins and reject invalid dimensions.
 - [ ] **3.3** (3.2) Add one external app assignment with a macOS application picker. Save its path in app_ref, retain an existing bundle ID until changed and leave selection intact on picker cancellation.
 - [ ] **3.4** (3.3) Bind reusable form controls to the placement's kind, version and supported settings. Show optional keys missing from saved data. Reject unsupported versions without rewriting them.
-- [ ] **3.5** (3.4) Validate on edit and before saving through the same local rules. Identify blank or duplicate names, missing apps, bad bounds and invalid settings beside the affected input. Check keyboard focus and readable errors without relying on color.
+- [ ] **3.5** (3.4) Validate on edit and before saving through the same local rules. Identify blank or duplicate names, missing apps, bad bounds and invalid settings directly underneath the affected text box. Use clear red error text with consistent wording, typography and spacing across all forms. Check keyboard focus and readable errors without relying on color.
 - [ ] **3.6** (3.5) Save, rename, reopen and cancel. Simulate a storage failure. Retain the user's draft and prior saved version, then retry without re-entering valid fields.
 - [ ] **Gate 3** (3.1–3.6) Create a one-app workspace, restart and edit it. Confirm an invalid edit cannot replace it. Run form, persistence and local interface tests. Opening a workspace for editing must not activate it.
 
@@ -124,4 +134,18 @@ Append a row for **each** step and gate as it is completed. Use the verified mod
 
 | Step and date | Revision and result delivered | Dependencies and decisions | OS, tests passed/total and CI link | Lines / branches / functions | Acceptance evidence, limitations and follow-up |
 |---|---|---|---|---|---|
-| 2.1 · pending | — | 1.5 verified | — | — | — |
+| 2.1 · Dec 29 | Per-file coverage across src | 1.5 | Local CI command rejected an unimported JS probe and passed after removal | 100 / 100 / 100% | Both matrix jobs retained. See branch CI above |
+| 2.2 · Dec 29 | [Background lifecycle](../src/shell/controller.js) and [entry](../src/main.cjs) | 2.1 | Packaged cold start and duplicate launch passed | 100 / 100 / 100% | Zero initial windows, second process exited |
+| 2.3 · Dec 29 | [Dedicated SQLite storage](../src/model/store.js) under Electron userData | 2.2 | Restart, v2 integrity, invalid file, missing directory and migration failure passed | 100 / 100 / 100% | Failed startup preserved original data and quit |
+| 2.4 · Dec 29 | [Glyphh icon source](../src/brand/README.md) and [Mac packaging](../scripts/package-mac.js) | 2.2 | Layouts name and bundle ID, signature and ICNS comparison passed | Asset check, no application branches | Compared Finder artwork via NSWorkspace and the window header against Desktop artwork |
+| 2.5 · Dec 29 | Application and Dock menus, activation, explicit Quit | 2.3 | Packaged open, focus, close twice, quit and restart passed | 100 / 100 / 100% | Controller survived closing the last window |
+| 2.6 · Dec 29 | [Isolated preload](../src/shell/preload.cjs) and read-only storage status | 2.5 | Trusted top frame, invalid callers, arguments, navigation, late closure and errors tested | 100 / 100 / 100% | No renderer Node access, no database rows or paths exposed |
+| Gate 2 · Dec 29 | Local wrapper review build | 2.1–2.6 | macOS arm64, Node 66/66, Electron 66/66 and packaged smoke passed | 100 / 100 / 100% | Local gate only. Stop before group 3 |
+
+### Group 2 evidence · 29 December 2026
+
+Wrapper branch `feature/standalone-electron` started from `7ea150c`. Local app.asar SHA-256 `b78bb5a0381c247316fdf9a948ab75de20302f99fda4f01ea4e8470901de4381`. The staged package passed the smoke test in an isolated clean install. Group 1 CI evidence applies only to that baseline.
+
+- macOS 27.3 arm64, Node 26.13.1 and Electron 42.11.18. Run `npm ci`, `npm test` and `npm run test:electron`. Each suite ran 56 model tests and [10 wrapper tests](../test/wrapper.test.js). Coverage is from the Node run across all five production JS/CJS files, including preload. The Electron suite uses bundled Node and test doubles for UI. SQL, static assets and packaging are checked separately.
+- Run `npm run package:mac` and `npm run smoke:mac` on macOS. The [smoke test](../scripts/smoke-mac.js) exercises the actual packaged app in a temporary profile. Glyphh Desktop was closed. The ad-hoc signature passed strict verification. This build is for local review only. Packaging skipped the optional .icon format and installed the verified ICNS.
+- To inspect the shell, launch the built Layouts.app, then use **Layouts → Open Configuration…** (⌘,) or the Dock menu. Closing the window leaves the controller running. Quit with ⌘Q. The shell shows storage availability only. No configuration form or native placement is included.

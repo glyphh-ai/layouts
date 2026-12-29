@@ -18,3 +18,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:electron
+      - name: Package and smoke-test the standalone wrapper
+        if: runner.os == 'macOS'
+        run: |
+          npm run package:mac
+          npm run smoke:mac

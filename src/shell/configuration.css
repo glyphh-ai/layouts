@@ -1,0 +1,8 @@
+:root { color-scheme: light dark; font: 14px system-ui; }
+body { margin: 0; }
+header { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 22px; font-weight: 600; border-bottom: 1px solid #8885; }
+img { border-radius: 6px; }
+main { padding: 22px; }
+h1 { font-size: 19px; margin: 0; }
+p { opacity: .78; line-height: 1.45; margin: 8px 0 18px; }
+output { font-size: 12px; font-weight: 500; }

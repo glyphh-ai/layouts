@@ -80,6 +80,15 @@ export class WorkspaceStore {
     });
   }
 
+  available() {
+    try {
+      this.#db.prepare('SELECT id FROM workspaces LIMIT 1').get();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   list() {
     return this.#db.prepare('SELECT id, name FROM workspaces ORDER BY name_key').all()
       .map(row => ({ ...row }));

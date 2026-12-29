@@ -3,10 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
-  "scripts": {
-    "test": "node --test --experimental-test-coverage --test-coverage-include=src/model/*.js --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 test/model.test.js",
-    "test:electron": "node scripts/test-electron.js"
+  "engines": {
+    "node": ">=24"
   },
-  "devDependencies": { "electron": "42.11.18" }
+  "scripts": {
+    "test": "c8 --all --100 --per-file --include \"src/**/*\" node --test \"test/*.test.js\"",
+    "test:electron": "node scripts/test-electron.js",
+    "start": "electron .",
+    "package:mac": "node scripts/package-mac.js",
+    "smoke:mac": "node scripts/smoke-mac.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "c8": "12.0.0",
+    "electron": "42.11.18",
+    "playwright-core": "1.66.1"
+  },
+  "main": "src/main.cjs",
+  "productName": "Layouts"
 }
