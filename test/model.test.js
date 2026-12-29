@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
@@ -7,10 +7,13 @@ import { join } from 'node:path';
 import { reposition } from '../src/model/model.js';
 import { WorkspaceStore } from '../src/model/store.js';
 
-function file(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'layouts-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  return join(dir, 'layouts.sqlite');
+// Windows locks open SQLite files. Remove the suite directory only after
+// all per-test hooks have closed their database connections.
+const root = mkdtempSync(join(tmpdir(), 'layouts-'));
+after(() => rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
+
+function file() {
+  return join(mkdtempSync(join(root, 'case-')), 'layouts.sqlite');
 }
 
 function store(t, path = ':memory:') {
@@ -39,7 +42,7 @@ function development(platform = 'darwin') {
 
 for (const platform of ['darwin', 'win32']) {
   test(platform + ' keeps complete settings across restart, including cleared command', t => {
-    const path = file(t);
+    const path = file();
     const w = development(platform);
     const first = new WorkspaceStore(path);
     try {
@@ -56,7 +59,7 @@ for (const platform of ['darwin', 'win32']) {
 }
 
 test('independent workspaces, normalized names, rename, removal and cascade', t => {
-  const path = file(t);
+  const path = file();
   const db = store(t, path);
   const w = development();
   assert.deepEqual(db.list(), []);
@@ -146,7 +149,7 @@ for (const [index, patch] of [
 }
 
 test('reads reject externally damaged geometry', t => {
-  const path = file(t);
+  const path = file();
   const db = store(t, path);
   db.save(development());
   const external = new DatabaseSync(path);
@@ -157,7 +160,7 @@ test('reads reject externally damaged geometry', t => {
 
 for (const version of [0, 1, 2, 3]) {
   test('refuses unrelated or unsupported database v' + version, t => {
-    const path = file(t);
+    const path = file();
     const external = new DatabaseSync(path);
     external.exec('CREATE TABLE unrelated (a TEXT); PRAGMA user_version=' + version);
     external.close();
@@ -177,7 +180,7 @@ test('failed workspace shrink leaves the previous extents intact', t => {
 });
 
 test('two saved custom sizes keep separate bounds and gaps across connections', t => {
-  const path = file(t);
+  const path = file();
   const db = store(t, path);
   const a = development('win32');
   const b = { ...a, id: 'b', name: 'Compact', x: 100, y: 40, width: 800, height: 800,
@@ -190,7 +193,7 @@ test('two saved custom sizes keep separate bounds and gaps across connections', 
 });
 
 test('v2 schema exposes the reviewed columns and enforces foreign keys and types', t => {
-  const path = file(t);
+  const path = file();
   const db = store(t, path);
   db.save(development());
   const inspect = new DatabaseSync(path, { enableForeignKeyConstraints: true });
@@ -218,7 +221,7 @@ for (const [platform, ref] of [
   ['win32', 'C:/Apps/Editor.exe'],
 ]) {
   test('single application reference survives restart: ' + ref, t => {
-    const path = file(t);
+    const path = file();
     const w = development(platform);
     w.panels[0].app_ref = ref;
     const db = new WorkspaceStore(path);
@@ -318,7 +321,7 @@ function legacy(path, workspaces) {
 }
 
 test('v1 upgrades both platforms, escaped commands and absent commands exactly once', t => {
-  const path = file(t);
+  const path = file();
   const mac = development();
   const win = { ...development('win32'), name: 'Windows', id: 'win' };
   win.panels[2].config = {};
@@ -336,7 +339,7 @@ test('v1 upgrades both platforms, escaped commands and absent commands exactly o
 });
 
 test('one invalid legacy placement rolls back the whole migration', t => {
-  const path = file(t);
+  const path = file();
   const bad = { ...development(), name: 'Other', id: 'other' };
   bad.panels[1].config.url = 'file:///bad';
   legacy(path, [development(), bad]);
@@ -352,7 +355,7 @@ test('one invalid legacy placement rolls back the whole migration', t => {
 });
 
 test('SQL guards JSON shape and version, store validates externally edited keys on read', t => {
-  const path = file(t);
+  const path = file();
   const db = store(t, path);
   db.save(development());
   const sql = new DatabaseSync(path);
@@ -370,7 +373,7 @@ test('SQL guards JSON shape and version, store validates externally edited keys 
 });
 
 test('editing and swapping a browser placement preserves its sibling after restart', t => {
-  const path = file(t);
+  const path = file();
   const w = development();
   w.panels[2] = { ...w.panels[2], kind: 'browser', app_ref: w.panels[1].app_ref,
     config: { url: 'https://mail.example.org', tab_mode: 'new' } };
