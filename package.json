@@ -1,0 +1,12 @@
+{
+  "name": "layouts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test --experimental-test-coverage --test-coverage-include=src/model/*.js --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 test/model.test.js",
+    "test:electron": "node scripts/test-electron.js"
+  },
+  "devDependencies": { "electron": "42.11.18" }
+}

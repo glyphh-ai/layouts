@@ -1,9 +1,11 @@
 # layouts
 
-**Requirements review · draft 4**  
-Switch the desktop from one named arrangement to another in a single action from Skydive. **The initial release arranges only installed desktop application windows, including browsers.** Open an editor only to configure workspaces.
+**Requirements review · draft 6**
+Ask Skydive to create a named layout or switch to a saved one. The standalone Electron app runs in the background and opens its configuration UI on demand. **The initial release arranges only installed desktop application windows, including browsers.** Open an editor only to configure workspaces.
 
-This review covers user-visible behavior and feasibility. The diagrams describe responsibilities and outcomes. They leave process boundaries, protocols, database schema and UI design open. No implementation has started.
+**Current target — macOS.** Skydive currently runs on macOS. Keep layouts simple and local to the same machine. The Electron controller uses local SQLite and local interfaces. No HTTP API or remote application server is in scope. Preserve the Windows data format and existing cross-platform model tests for a possible later port. Windows runtime features are deferred.
+
+The diagrams describe responsibilities and outcomes. Only the [data model and persistence](data-model.md) are implemented so far.
 
 A **workspace** is a named rectangle that layouts defines on the desktop. A **layout panel** is a draggable region inside it. Initially, each occupied region holds an external app window. Built-in Electron panels and custom extensions remain later scope.
 
@@ -13,7 +15,7 @@ Solid lines represent requested capabilities. Dotted lines show candidates. The 
 
 ```mermaid
 flowchart LR
-    S[Skydive] -->|Switch by name| C[Local background Electron controller]
+    S[Skydive] -->|Create when instructed or switch by name| C[Local background Electron controller]
     D["Typed .dip command"] -.-> S
     U[Workspace editor] -->|Set workspace bounds and arrange panels| C
     C <-->|Save bounds, panel positions, sizes and assignments| DB[(Local SQLite)]
@@ -94,6 +96,46 @@ flowchart TD
 | R11 | Keep every panel and its entire app window inside the workspace, with a small positive gap between neighboring components and no overlap. | Check all window edges and gaps after a drop, a workspace size change and a switch. Attempt an out-of-bounds drop and a placement smaller than an app’s minimum size. Neither may be recorded or reported as a valid fit. |
 | R12 | For each terminal assignment, let the user save an optional starting command in the workspace and pass it to the default installed terminal application. | Save different commands in two workspaces and verify each survives restart. Using an explicit start request in a controlled test, verify the intended terminal receives the correct command and arguments. Clear the field and verify layouts sends no command. |
 
+### R13 · Complete automated coverage
+
+Require 100% automated line, branch and function coverage for all implemented local application and server-side logic. Apply this requirement as each component lands, including the model, validation, SQLite persistence and migrations, controller, and local interfaces such as Electron IPC or Skydive handlers. No separate server is required.
+
+- **Acceptance.** Run the automated suite in CI and fail on test failures, missing production modules or coverage below any threshold. Include untested files in the coverage scope. Exercise successful operations, invalid input, failure handling and recovery. Verify SQL behavior against real temporary databases, including restart, constraints, migration and rollback.
+- **Local interfaces.** As implemented, test request and response contracts, permission failures, cancellation and error propagation. Keep the existing end-to-end acceptance checks for actual desktop behavior.
+- **Conditional MCP coverage.** If a local MCP server is added, apply the same thresholds to every tool and the protocol implementation. Test discovery, schemas, invocation, authorization, invalid requests, protocol negotiation and errors. MCP timing remains open.
+
+### R14 · Per-placement settings
+
+Keep panel identity and geometry typed. Each placement owns a versioned JSON configuration validated by panel kind. Store the selected local application in one `app_ref` field. Support choosing a macOS application bundle path while retaining existing bundle IDs. Preserve Windows executable paths in the model. The default terminal needs no selection.
+
+**Acceptance.** Save two placements of one browser with distinct settings. Edit and move one, restart and verify that only its own configuration and position changed. Confirm that invalid keys, duplicate sources of application identity and unsupported versions are rejected without changing saved data.
+
+**Future editor direction.** Drive controls from the supported configuration keys and their type definitions. Bind values to the selected placement. Adding a setting that uses an existing control should require no redesign. The local application picker edits `app_ref` directly.
+
+### R15 · Workspace form validation
+
+Validate both new and edited workspaces against the same rules used for persistence. Identify the affected field or panel and explain how to correct it. Keep the user's draft intact when validation fails.
+
+**Acceptance** — Try a blank or duplicate name, invalid dimensions, overlapping or out-of-bounds panels, insufficient spacing, a missing application, and an invalid browser URL or tab choice. Verify the form identifies each problem without relying on color alone, blocks saving and leaves the last saved layout unchanged. Correct the errors and save without re-entering valid settings. A blank optional terminal command must be accepted as no command.
+
+### R16 · Work panel appearance
+
+Use Glyphh Desktop as the visual reference for the work panels that layouts draws, including the editor's panel representations. Match its typography, spacing, aligned headers, dividers, controls and interaction states. Keep external applications' own window decorations and contents intact. Built-in and custom panels remain deferred.
+
+**Acceptance** — Compare adjacent app, browser and terminal representations with Glyphh Desktop at the same display scale. Check header alignment, consistent padding, full-width dividers, readable labels and clear focus, selection and drag states before and after resizing. Reference the shared panel header rules in Glyphh Desktop's `src/renderer/styles.css` (`--panel-row-h`).
+
+### R17 · Standalone identity and background operation
+
+Use the Glyphh Desktop application icon for layouts. Keep the app independently identifiable by name. The local Electron controller runs in the background without requiring Glyphh Desktop or an open configuration window.
+
+**Acceptance** — Compare the installed app icon in Finder and any visible application icon with Glyphh Desktop's icon. Launch layouts with Glyphh Desktop closed. Verify the editor stays closed until requested. Open and close the editor, then switch through Skydive without reopening it or stealing focus for the editor. Verify explicit Quit stops the background controller.
+
+### R18 · Create layouts through Skydive
+
+When instructed by the user, Skydive must be able to create a named layout in the standalone app. Optimize for completing a sufficiently specified request in one pass with the editor closed. Reuse the same local validation and storage as manual creation. Give Skydive a clear outcome and identify only the missing or conflicting details when correction is needed. The interaction mechanism remains open.
+
+**Acceptance** — With the editor closed, instruct Skydive to create a named workspace with specified bounds, app placements and browser settings. Verify it is saved once, can be switched to by name, survives restart and opens for editing with the requested values. No manual recreation is required. Repeat with an ambiguous app, an invalid placement and a conflicting name. Verify the problem is reported, no partial layout is saved and no existing workspace is silently overwritten. Correct the affected details and retry successfully.
+
 ### Terminal sessions · three distinct cases
 
 | User intent | What happens | How to tell the difference |
@@ -132,8 +174,8 @@ These are recommendations pending review. They do not settle the architecture.
 | macOS typed commands | Glyphh Desktop's `src/main/overlay/keytap.swift` uses a native event tap, intercepts Return and posts backspaces. Its fallback trigger is `.drip`. This is evidence of a possible technique, not universal support for `.dip <workspace>`. Monitoring is permission-controlled and secure entry can block observation. [Apple input monitoring](https://support.apple.com/guide/mac-help/mchl4cedafb6/mac) · [Secure keyboard entry](https://support.apple.com/guide/terminal/trml109/mac) |
 | macOS window placement | Electron controls its own windows. External windows need separate OS or app support. Evaluate Accessibility with user consent and check whether position and size are writable per window. Treat full-screen windows, other Spaces and modal dialogs as unverified. [Apple attribute checks](https://developer.apple.com/documentation/applicationservices/1459972-axuielementisattributesettable) |
 | Browser tabs | Installed Chrome and Safari scripting dictionaries expose active/current tabs and tab URLs. This makes targeted automation plausible on macOS. Verify permissions, tab creation, window matching and profile behavior for each browser. Opening a URL alone gives no reliable tab guarantee. [Chrome tabs](https://developer.chrome.com/docs/extensions/reference/api/tabs) · [Safari permissions](https://developer.apple.com/documentation/safariservices/managing-safari-web-extension-permissions) |
-| Windows | Native positioning is available within a session. Foreground activation is restricted even when movement succeeds. Test elevated apps and mixed display scaling separately. [SetWindowPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos) · [SetForegroundWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow) |
-| Linux | Wayland generally restricts programmatic placement and focus even for Electron windows. Portal shortcuts do not grant general keyboard capture. Qualify each compositor separately and evaluate X11 independently. [Electron window limitations](https://www.electronjs.org/docs/latest/api/browser-window) · [Global shortcuts](https://www.electronjs.org/docs/latest/api/global-shortcut) |
+| Windows (future reference only) | Native positioning is available within a session. Foreground activation is restricted even when movement succeeds. Test elevated apps and mixed display scaling separately. [SetWindowPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos) · [SetForegroundWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow) |
+| Linux (outside current scope) | Wayland generally restricts programmatic placement and focus even for Electron windows. Portal shortcuts do not grant general keyboard capture. Qualify each compositor separately and evaluate X11 independently. [Electron window limitations](https://www.electronjs.org/docs/latest/api/browser-window) · [Global shortcuts](https://www.electronjs.org/docs/latest/api/global-shortcut) |
 
 ### Decision test for typed commands
 
@@ -153,15 +195,15 @@ When introduced, built-in and custom panels will follow the same drag, persisten
 
 **R7 · Agent access.** LLMs and coding agents should be able to discover and use tools offered by added desktop apps. This is independent of panel support. Window placement alone grants no tool access. A future check would verify that an authorized agent can invoke a read-only tool and loses access when the grant is revoked or the app is removed.
 
-MCP adoption, timing and hosting remain open. Terminal starting commands do not depend on MCP.
+Defer rendering and editing layouts through an MCP App. The standalone editor and Skydive creation workflow must work independently of an MCP App. MCP server adoption, timing and hosting remain open. Terminal starting commands do not depend on MCP.
 
 ## Decisions for review
 
-1. **Initial scope** — macOS first, one display and ordinary windows in the current Space? Which apps and browsers must pass at launch? Should offline switching be required?
-2. **Skydive** — what invocation surface already exists, who owns the shortcut, and are the proposed warm timings fast enough?
+1. **Initial scope** — On macOS, should the first release cover one display and ordinary windows in the current Space? Which apps and browsers must pass at launch? Should offline switching be required?
+2. **Skydive** — how should Skydive request creation or switching and receive results? If a shortcut is used, who owns it? Are the proposed warm switch timings fast enough?
 3. **Switch semantics** — should missing apps launch automatically? Should outgoing native windows minimize, stay behind or follow a per-workspace rule? How should multiple documents and browser profiles be identified?
 4. **Desktop app tools** — when should agent access ship? Which apps already publish tools, which agents need them, and should grants follow the active workspace or the installed app? Decide MCP placement after clarifying those boundaries.
 5. **Layout interaction** — should dragging work directly on native windows as well as in the editor? Should layouts enforce bounds continuously after manual window moves? Should the gap be adjustable, and should users be able to resize individual panels directly?
 6. **Terminal behavior** — should a command run on explicit request, on first launch or when switching in with no live match? How should users select a saved session, identify an existing shell or tab, and choose whether to preserve it across switches? What confirmation is needed before running a saved command?
 
-**Review gate** — agree on scope, failure behavior and acceptance targets before architecture, design specifications or implementation.
+**Review gate** — agree on scope, failure behavior and acceptance targets before implementing the next slice.
